@@ -1,0 +1,21 @@
+name: Review
+on:
+  pull_request:
+    types: [opened, edited]
+permissions:
+  pull-requests: write
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.pull_request.title }}
+          API: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/reviews
+        run: |
+          active=$(gh api "$API" --jq '[.[] | select(.user.login == "github-actions[bot]" and .state == "CHANGES_REQUESTED") | .id] | last // empty')
+          if [[ "$TITLE" == bad* ]]; then
+            [[ -n "$active" ]] || gh api "$API" -f event=REQUEST_CHANGES -f body="Title is bad."
+          elif [[ -n "$active" ]]; then
+            gh api -X PUT "$API/$active/dismissals" -f message="Title fixed."
+          fi
